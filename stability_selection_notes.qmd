@@ -1,0 +1,730 @@
+---
+title: "Selective Inference for Stability Selection"
+author: "Yuezhou Qu"
+format:
+  html:
+    toc: true
+    code-fold: true
+bibliography: references.bib
+---
+
+## Overview
+
+This notebook consolidates the core ideas behind stability selection [@meinshausen2010stability; @shah2013variable] and selective (post-selection) inference for the lasso [@lee2016exact], and then synthesizes them into a single framework that produces feature-level $p$-values robust to subsampling randomness and tuning-parameter search (the lasso path / $\lambda$-grid). In other words, we are exploring post stability selection inference. The general pipeline is summarized as below:
+
+-   Inside each subsample and each $\lambda$, compute an exact selective $p$-value (conditional on the lasso selection event [@lee2016exact]).
+-   Aggregate these selective $p$-values over $\lambda$ and over subsamples via conservative multiple-testing-style combination rules (Bonferroni/Tippett, Fisher, Cauchy).
+-   Apply standard multiplicity control across features (FWER/FDR) to obtain a final selected set with interpretable inferential guarantees.
+
+For this notebook, we work with the simple case of Gaussian linear model with fixed design and known $\sigma$. However, the result could be easily generalized to broader variable selection procedure.
+
+$$
+y = X\beta + \varepsilon,\qquad \varepsilon \sim N(0, \sigma^2 I_n).
+$$
+
+```{r}
+# Setup
+library(glmnet)
+library(Matrix)
+
+# pssi
+library(pssi)
+
+# Printing
+options(width = 120)
+```
+
+**Acknowledgement:** This project made use of ChatGPT-5 to assist with generating coding ideas, debugging, and refining the writing.
+
+## 1. Basic multiple-testing error rates
+
+Let $H_{0,1},\dots,H_{0,p}$ be hypotheses, with $m_0$ true nulls. We denote
+
+-   $R =$ number of rejections (discoveries),
+-   $V =$ number of false rejections (false discoveries).
+
+$$
+\text{FWER} = \mathbb{P}(V \ge 1),\qquad
+\text{PFER} = \mathbb{E}[V],\qquad
+\text{FDR} = \mathbb{E}\left[\frac{V}{R \vee 1}\right].
+$$
+
+Without *any* assumptions on dependence,
+
+$$
+\text{FWER} \le \mathbb{E}[V] \le m_0 \cdot \text{FWER}.
+$$
+
+This is because $\mathbf{1}\{V\ge 1\} \le V$, and taking expectation gives $\mathbb{P}(V\ge 1) \le \mathbb{E}[V]$. Also, $$
+\mathbb{E}[V] = \sum_{k \in H_0} \mathbb{P}(\text{reject }k)
+\le \sum_{k\in H_0} \mathbb{P}(V\ge 1)
+= m_0 \cdot \mathbb{P}(V\ge 1). 
+$$
+
+Classical stability selection primarily controls $\mathbb{E}[V]$ (PFER), while our aggregated selective $p$-values naturally support FWER/FDR control.
+
+## 2. Stability selection
+
+Stability selection is a general procedure applied to base selectors (lasso, forward stepwise, etc.)[@meinshausen2010stability; @shah2013variable].
+
+### 2.1 Notations
+
+Let $I \subset \{1,\dots,n\}$ denote a random subsample (often of size $\lfloor n/2\rfloor$ without replacement). Let $\hat S_\lambda(I) \subset \{1,\dots,p\}$ denote the set of selected features at tuning parameter $\lambda$. Define the *selection probability*:
+
+$$
+\Pi_k^\lambda = \mathbb{P}^*(k \in \hat S_\lambda(I)),
+$$
+
+where $\mathbb{P}^*$ denotes probability over the subsampling mechanism. With $B$ subsamples $I_1,\dots,I_B$, estimate:
+
+$$
+\hat \Pi_k^\lambda = \frac{1}{B}\sum_{b=1}^B \mathbf{1}\{k \in \hat S_\lambda(I_b)\}.
+$$
+
+A typical stability selection output is the stability path $\lambda \mapsto \hat\Pi_k^\lambda$ and a final “stable” set
+
+$$
+\hat S^{\text{stable}}
+= \left\{k:\max_{\lambda\in\Lambda}\hat\Pi_k^\lambda \ge \pi_{\text{thr}}\right\},
+\qquad \pi_{\text{thr}} \in (0.5,1].
+$$
+
+Define the *path union* over $\lambda$ and the complexity quantity $q_\Lambda$
+
+$$
+\hat S_\Lambda(I) = \bigcup_{\lambda\in\Lambda} \hat S_\lambda(I),
+\qquad
+q_\Lambda = \mathbb{E}\bigl[|\hat S_\Lambda(I)|\bigr].
+$$
+
+Intuition: $q_\Lambda$ is the expected number of distinct features that appear along the $\lambda$ path in a typical subsample.
+
+### 2.4 PFER bound
+
+A central result in [@meinshausen2010stability] gives (under exchangeability of noise variables and a mild “not worse than random guessing” condition):
+
+$$
+\mathbb{E}[V] \le \frac{q_\Lambda^2}{p(2\pi_{\text{thr}}-1)}.
+$$
+
+Using Markov’s inequality, $\mathbb{P}(V\ge 1)\le \mathbb{E}[V]$, so one can indirectly tune $(q_\Lambda,\pi_{\text{thr}})$ to control FWER, though the theory is PFER-first.
+
+## 3. Selective inference via polyhedral conditioning
+
+We follow the polyhedral selective-inference framework in [@lee2016exact].
+
+### 3.1 Notations
+
+If we report an interval or a test **only after** a data-dependent selection step, we want validity *conditional on selection*. A simple formulation (for a target parameter $\theta(M)$ depending on a selected model $M$) is:
+
+$$
+\mathbb{P}\bigl(\theta(M) \in C_{j,M} \mid M \text{ selected}\bigr) \ge 1-\alpha.
+$$
+
+Assume
+
+$$
+y \sim N(\mu, \sigma^2 I_n),
+$$
+
+and the selection event can be written as a polyhedron:
+
+$$
+\mathcal{S} = \{y: Ay \le b\},
+$$
+
+for some matrix $A$ and vector $b$. This is true for many procedures, including the lasso when conditioning on the active set and signs.
+
+### 3.2 The polyhedral lemma
+
+Fix a nonzero contrast vector $\eta \in \mathbb{R}^n$ and define the scalar statistic $T=\eta^T y$. Let $P_\eta$ be the orthogonal projection onto $\text{span}(\eta)$:
+
+$$
+P_\eta = \frac{\eta\eta^T}{\eta^T\eta},\qquad
+z = (I - P_\eta) y.
+$$
+
+Define
+
+$$
+a = \frac{A\eta}{\eta^T\eta}\in\mathbb{R}^m,\qquad
+\alpha(z) = Az\in\mathbb{R}^m.
+$$
+
+Then the event $Ay \le b$ becomes (using $y=z + \eta T/(\eta^T\eta)$):
+
+$$
+\alpha(z) + aT \le b.
+$$
+
+Hence $T$ must lie in an interval $[V^-(z),V^+(z)]$ where:
+
+$$
+V^-(z) = \max_{i: a_i < 0} \frac{b_i-\alpha_i(z)}{a_i},
+\qquad
+V^+(z) = \min_{i: a_i > 0} \frac{b_i-\alpha_i(z)}{a_i}.
+$$
+
+::: {#thm-polyhedral .theorem}
+**Theorem (Polyhedral lemma; truncated Gaussian pivot).**\
+Under $y\sim N(\mu,\sigma^2 I_n)$ and conditioning on $(Ay\le b, z)$, the distribution of $T=\eta^T y$ is univariate Gaussian with mean $\eta^T\mu$ and variance $\sigma^2\|\eta\|_2^2$, truncated to $[V^-(z),V^+(z)]$:
+
+$$
+T\mid (Ay\le b, z)\ \sim\ N(\eta^T\mu, \sigma^2\|\eta\|_2^2)\ \text{truncated to}\ [V^-(z),V^+(z)].
+$$
+
+Consequently, under $H_0:\eta^T\mu=0$, the pivot
+
+$$
+U = F_{0,\sigma^2\|\eta\|_2^2}^{[V^-(z),V^+(z)]}(T)
+$$
+
+satisfies $U \sim \text{Unif}(0,1)$ conditional on $(Ay\le b)$.
+:::
+
+The proof of this result is detailed in the appendix.
+
+## 4. Post-stability selection inference (**PSSI)**
+
+### 4.1 Construction
+
+Consider $B$ subsamples $I_1,\dots,I_B$ (e.g. half-samples) and a $\lambda$ grid $\Lambda$ of size $|\Lambda|$. For each $(b,\lambda)$, compute selective p-values for each feature $k$:
+
+$$
+p_{b,\lambda,k} =
+\begin{cases}
+\text{selective p-value for }k & \text{if } k\in \hat S_\lambda(I_b),\\
+1 & \text{otherwise}.
+\end{cases}
+$$
+
+Then aggregate over $\lambda$ within a subsample using a Bonferroni-safe minimum:
+
+$$
+p_{b,k}^{(\Lambda)} = \min\left\{1,\ |\Lambda|\min_{\lambda\in\Lambda} p_{b,\lambda,k}\right\}.
+$$
+
+Finally aggregate over subsamples. A conservative dependence-robust choice is another Bonferroni minimum:
+
+$$
+p_k^{\text{SSI}} = \min\left\{1,\ B\min_{b=1,\dots,B} p_{b,k}^{(\Lambda)}\right\}.
+$$
+
+Other combination rules (Fisher [@fisher1932statistical], Tippett [@tippett1931methods], Cauchy [@liu2020cauchy]) can be used, but may require additional assumptions for exactness.
+
+::: {#alg-ssi .algorithm}
+**Algorithm (PSSI with Bonferroni/Tippett aggregation).**
+
+**Input:** data $(X,y)$; subsample size $m$; number of subsamples $B$; $\lambda$ grid $\Lambda$; selective p-value routine that returns a valid $p_{b,\lambda,k}$ conditional on selection.
+
+1.  For $b=1,\dots,B$:
+    1.  Draw a subsample $I_b\subset\{1,\dots,n\}$ of size $m$ (without replacement).
+    2.  For each $\lambda\in\Lambda$:
+        1.  Fit the lasso on $(X_{I_b},y_{I_b})$ at $\lambda$ and record the selected active set and signs $(E_{b,\lambda}, s_{b,\lambda})$.
+        2.  For each feature $k$:
+            -   If $k\in E_{b,\lambda}$ compute the selective $p$-value $p_{b,\lambda,k}$ (conditioning on $(E_{b,\lambda},s_{b,\lambda})$).
+            -   Else set $p_{b,\lambda,k}=1$.
+    3.  Aggregate over $\lambda$: $$
+        p_{b,k}^{(\Lambda)} = \min\left\{1,\ |\Lambda|\min_{\lambda\in\Lambda} p_{b,\lambda,k}\right\}.
+        $$
+2.  Aggregate over subsamples: $$
+    p_k^{\text{SSI}} = \min\left\{1,\ B\min_{b=1,\dots,B} p_{b,k}^{(\Lambda)}\right\}.
+    $$
+
+**Output:** valid feature-level SSI p-values $(p_k^{\text{SSI}})_{k=1}^p$.
+:::
+
+### 4.2 Validity theorems
+
+We now give assumption-light guarantees for the Bonferroni/Tippett-style post selection inference.
+
+::: {#lemma1 .theorem}
+#### Lemma 1: Mixture with $p=1$ is super-uniform
+
+Suppose that for a given $(b,\lambda,k)$, conditional on the selection event $\{k\in \hat S_\lambda(I_b)\}$, the selective $p$-value is exact:
+
+$$
+p_{b,\lambda,k}\mid\{k\in \hat S_\lambda(I_b)\}\ \sim \ \text{Unif}(0,1)
+\quad\text{under }H_{0,k}.
+$$
+
+Define $p_{b,\lambda,k}=1$ when $k\notin \hat S_\lambda(I_b)$. Then, under $H_{0,k}$, for all $t\in[0,1]$:
+
+$$
+\mathbb{P}(p_{b,\lambda,k}\le t) \le t.
+$$
+:::
+
+**Proof.** Let $\pi = \mathbb{P}(k\in \hat S_\lambda(I_b))$. Then
+
+$$
+\mathbb{P}(p_{b,\lambda,k}\le t)
+= \mathbb{P}(k\in \hat S_\lambda(I_b))\cdot \mathbb{P}(p_{b,\lambda,k}\le t \mid k\in \hat S_\lambda(I_b))
+= \pi \cdot t \le t.
+$$
+
+So each $p_{b,\lambda,k}$ is super-uniform under the null, even unconditionally over the selection randomness and subsampling. $\square$
+
+::: {#lemma2 .theorem}
+#### Lemma 2: Bonferroni over $\lambda$ yields a valid $p$-value
+
+Assume each $p_{b,\lambda,k}$ is super-uniform under $H_{0,k}$. Then for any fixed $b$,
+
+$$
+p_{b,k}^{(\Lambda)} = \min\left\{1,\ |\Lambda|\min_{\lambda\in\Lambda} p_{b,\lambda,k}\right\}
+$$
+
+is also super-uniform under $H_{0,k}$.
+:::
+
+**Proof.** For $t\in[0,1]$,
+
+$$
+\mathbb{P}(p_{b,k}^{(\Lambda)} \le t)
+= \mathbb{P}\left(\min_{\lambda\in\Lambda} p_{b,\lambda,k} \le \frac{t}{|\Lambda|}\right)
+\le \sum_{\lambda\in\Lambda} \mathbb{P}\left(p_{b,\lambda,k} \le \frac{t}{|\Lambda|}\right)
+\le |\Lambda| \cdot \frac{t}{|\Lambda|} = t.
+$$
+
+Note we only used the union bound; no independence is required. $\square$
+
+::: {#thm1 .theorem}
+#### Theorem 1: Bonferroni over subsamples yields a valid SSI $p$-value
+
+Assume each $p_{b,k}^{(\Lambda)}$ is super-uniform under $H_{0,k}$. Then
+
+$$
+p_k^{\text{PSSI}} = \min\left\{1,\ B\min_{b=1,\dots,B} p_{b,k}^{(\Lambda)}\right\}
+$$
+
+is super-uniform under $H_{0,k}$.
+:::
+
+**Proof.** Identical to Lemma 2, replacing $\lambda\in\Lambda$ by $b\in\{1,\dots,B\}$. No independence across subsamples is needed. $\square$
+
+::: {#cor1 .theorem}
+#### Corollary: FWER/FDR control across features
+
+Let $(p_k^{\text{SSI}})_{k=1}^p$ be valid (super-uniform) under their nulls.
+
+-   Applying Holm’s step-down procedure [@holm1979simple] at level $\alpha$ controls FWER at $\alpha$.
+-   Applying Benjamini–Yekutieli (BY) controls FDR at level $q$ under arbitrary dependence [@benjamini2001control].
+-   Applying Benjamini–Hochberg (BH) controls FDR under independence/PRDS-type conditions [@benjamini1995controlling].
+:::
+
+### 4.3 Consistency
+
+The following proposition formalizes the intuition that PSSI is more preferable when a true signal is selected in *some* $(b,\lambda)$ with non-vanishing probability, and the selective test has power when the signal is present.
+
+::: {#prop-consistency .proposition}
+**Proposition (One-sided consistency).**\
+Fix a feature $k$ with an alternative $H_{1,k}$ such that there exists $\lambda^\star\in\Lambda$ for which
+
+1.  (Stable selection) $\mathbb{P}(k\in \hat S_{\lambda^\star}(I_b)) \to 1$ as $n\to\infty$, and\
+2.  (Selective power) conditional on $k\in \hat S_{\lambda^\star}(I_b)$, we have $p_{b,\lambda^\star,k}\to 0$ in probability.
+
+Then the Bonferroni/Tippett PSSI p-value satisfies $p_k^{\text{PSSI}} \to 0$ in probability as $n\to\infty$.
+:::
+
+**Proof.** Under (1) and (2), for any $\epsilon>0$:
+
+$$
+\mathbb{P}\Bigl(\min_{\lambda\in\Lambda} p_{b,\lambda,k} \le \epsilon\Bigr)
+\ge \mathbb{P}\bigl(p_{b,\lambda^\star,k}\le \epsilon,\ k\in \hat S_{\lambda^\star}(I_b)\bigr)
+\to 1.
+$$
+
+Thus $\min_{\lambda\in\Lambda}p_{b,\lambda,k}\to 0$ in probability, so $p_{b,k}^{(\Lambda)}\to 0$ in probability. Repeating the same argument across $b$ yields $\min_b p_{b,k}^{(\Lambda)}\to 0$ in probability, hence $p_k^{\text{PSSI}}\to 0$. $\square$
+
+This proposition is intentionally modular, that it does not assume a particular base selector beyond the existence of a selective test and a “stability” regime.
+
+## 5. Simulations
+
+We implement:
+
+1.  Lasso fit (via coordinate descent in `glmnet` (warm-started path)) for each $(b,\lambda)$,
+2.  Polyhedral constraints $(A,b)$ for the lasso selection event,
+3.  Truncation limits $[V^-,V^+]$ for each selected coefficient,
+4.  Exact two-sided truncated-normal $p$-values,
+5.  PSSI aggregation across $\lambda$ and subsamples.
+
+We verify two core theoretical claims:
+
+1.  **(Super-uniformity)** Under $\beta=0$, PSSI p-values should be conservative and FWER should be controlled after Holm/Bonferroni.
+2.  **(Consistency)** Under sparse alternatives, signals should yield small SSI p-values with increasing $n$.
+
+### 5.1 Data generator
+
+```{r}
+equicorrelated_X <- function(n, p, rho) {
+  Z <- matrix(rnorm(n * p), n, p)
+  common <- rnorm(n)
+  X <- sqrt(1 - rho) * Z + sqrt(rho) * common
+
+  std <- standardize_Xy(X, rep(0, n))
+  std$X
+}
+
+simulate_linear <- function(n, p, s, beta_signal, sigma, rho) {
+  X <- equicorrelated_X(n, p, rho)
+  beta <- rep(0, p)
+  beta[seq_len(s)] <- beta_signal
+  y <- as.numeric(X %*% beta) + sigma * rnorm(n)
+  y <- y - mean(y)
+  list(X = X, y = y, beta = beta)
+}
+```
+
+### 5.2 Sanity check: conditional uniformity of selective $p$-values
+
+We check that *conditional on being selected*, lasso selective p-values for a null feature look uniform.
+
+```{r}
+conditional_uniformity_check <- function(
+  reps = 300,
+  n = 80,
+  p = 20,
+  rho = 0.2,
+  sigma = 1.0,
+  lam_factor = 0.6,
+  feature_index = 1,
+  seed = 123
+) {
+  set.seed(seed)
+  selected_pvals <- c()
+
+  for (r in seq_len(reps)) {
+    X <- equicorrelated_X(n, p, rho)
+    y <- sigma * rnorm(n)
+    y <- y - mean(y)
+
+    lam_max <- max(abs(crossprod(X, y)))
+    lam <- lam_factor * lam_max
+
+    beta_hat <- lasso_fit_glmnet(X, y, lam)
+    out <- lasso_selective_pvalues(X, y, lam, sigma = sigma, beta_hat = beta_hat)
+
+    if (feature_index %in% out$active) {
+      selected_pvals <- c(selected_pvals, out$pvals[feature_index])
+    }
+  }
+
+  ks <- if (length(selected_pvals) > 20) ks.test(selected_pvals, "punif") else NULL
+  list(selected_pvals = selected_pvals, ks = ks)
+}
+
+res <- conditional_uniformity_check()
+length(res$selected_pvals)
+res$ks
+```
+
+### 5.3 SSI under the global null: FWER check
+
+We estimate (by Monte Carlo) the family-wise error rate when applying Holm to SSI p-values.
+
+```{r}
+estimate_fwer <- function(
+  reps = 100,
+  n = 100,
+  p = 30,
+  rho = 0.2,
+  sigma = 1.0,
+  cfg = SSIConfig(B = 10, n_lams = 6, lam_min_ratio = 0.2, seed = 0),
+  alpha = 0.1,
+  multiplicity = "holm",
+  seed = 2025
+) {
+  set.seed(seed)
+  any_false <- 0
+
+  for (r in seq_len(reps)) {
+    X <- equicorrelated_X(n, p, rho)
+    y <- sigma * rnorm(n)
+    y <- y - mean(y)
+
+    cfg_r <- cfg
+    cfg_r$seed <- sample.int(1e9, 1)
+
+    out <- ssi_fit(X, y, sigma = sigma, cfg = cfg_r)
+    adj <- multiplicity_adjust(out$pvals_final, method = multiplicity, alpha = alpha)
+
+    if (any(adj$reject)) any_false <- any_false + 1
+  }
+
+  any_false / reps
+}
+
+fwer_hat <- estimate_fwer(reps = 50)
+fwer_hat
+```
+
+### 5.4 Sparse alternative: power illustration
+
+```{r}
+run_one_alternative_demo <- function(
+  n = 120,
+  p = 40,
+  s = 6,
+  beta_signal = 1.0,
+  rho = 0.2,
+  sigma = 1.0,
+  cfg = SSIConfig(B = 15, n_lams = 8, lam_min_ratio = 0.15, seed = 1),
+  alpha = 0.1,
+  multiplicity = "holm",
+  seed = 777
+) {
+  set.seed(seed)
+  dat <- simulate_linear(n, p, s, beta_signal, sigma, rho)
+  X <- dat$X
+  y <- dat$y
+  beta <- dat$beta
+
+  out <- ssi_fit(X, y, sigma = sigma, cfg = cfg)
+  adj <- multiplicity_adjust(out$pvals_final, method = multiplicity, alpha = alpha)
+
+  df <- data.frame(
+    feature = seq_len(p),
+    beta_true = beta,
+    p_ssi = out$pvals_final,
+    p_adj = adj$p_adj,
+    reject = adj$reject
+  )
+
+  df[order(df$p_ssi), , drop = FALSE]
+}
+
+df_demo <- run_one_alternative_demo()
+head(df_demo, 12)
+```
+
+```{r}
+plot(
+  x = seq_len(nrow(df_demo)),
+  y = df_demo$p_ssi,
+  log = "y",
+  pch = 19,
+  xlab = "features sorted by SSI p-value rank",
+  ylab = "SSI p-value (log scale)"
+)
+```
+
+#### Monte Carlo power/FWER summary
+
+```{r}
+estimate_power_and_fwer <- function(
+  reps = 50,
+  n = 120,
+  p = 40,
+  s = 6,
+  beta_signal = 1.0,
+  rho = 0.2,
+  sigma = 1.0,
+  cfg = SSIConfig(B = 15, n_lams = 8, lam_min_ratio = 0.15, seed = 0),
+  alpha = 0.1,
+  multiplicity = "holm",
+  seed = 999
+) {
+  set.seed(seed)
+  fwer <- 0
+  power_sum <- 0
+
+  for (r in seq_len(reps)) {
+    dat <- simulate_linear(n, p, s, beta_signal, sigma, rho)
+    X <- dat$X
+    y <- dat$y
+    beta <- dat$beta
+
+    cfg_r <- cfg
+    cfg_r$seed <- sample.int(1e9, 1)
+
+    out <- ssi_fit(X, y, sigma = sigma, cfg = cfg_r)
+    adj <- multiplicity_adjust(out$pvals_final, method = multiplicity, alpha = alpha)
+    reject <- adj$reject
+
+    nulls <- which(beta == 0)
+    signals <- which(beta != 0)
+
+    if (any(reject[nulls])) fwer <- fwer + 1
+    power_sum <- power_sum + mean(reject[signals])
+  }
+
+  list(FWER_hat = fwer / reps, Power_hat = power_sum / reps)
+}
+
+estimate_power_and_fwer(reps = 30)
+```
+
+## 6. Discussions
+
+### 6.1 PSSI upgrades the classical stability selection
+
+Stability selection’s decision rule is a hard threshold on selection frequency $\hat\Pi_k^\lambda$. PSSI replaces the 0/1 selection indicator with a continuous measure of evidence: a selective $p$-value (or CI length), and then combines evidence across subsamples and the $\lambda$ path. Both are robust to tuning, but they measure “robustness” differently, with stability selection using repeated selection of features and PSSI using repeated evidence of features.
+
+### 6.2 Dependence considerations
+
+Subsamples overlap implies dependence of \$p\_{b,k}\^{(\\Lambda)}\$ across $b$; $\lambda$-grid search induces dependence across $\lambda$. Bonferroni-min aggregation is finite-sample valid without any independence.\
+Fisher/Tippett/ACAT can be more powerful but require additional conditions for exact calibration.
+
+## References
+
+::: {#refs}
+:::
+
+## Appendix
+
+### A.1 Theoretical details for the polyhedral lemma
+
+Decompose $y$ into orthogonal components: $$
+y = P_\eta y + (I-P_\eta) y = \eta \frac{\eta^T y}{\eta^T\eta} + z.
+$$ Under $y\sim N(\mu,\sigma^2 I)$, the pair $(T,z)$ is jointly Gaussian, and because $T$ is a linear functional and $z$ is a projection onto the orthogonal complement, the random variables $T-\eta^T\mu$ and $z-(I-P_\eta)\mu$ are independent. (This follows from zero covariance in a jointly Gaussian vector.)
+
+1.  (Selection event becomes interval constraint) Conditioning on $z$, the polyhedral event $Ay\le b$ becomes the set of $T$ such that $\alpha(z)+aT\le b$. This is exactly the intersection of half-lines in $T$, hence an interval $[V^-(z),V^+(z)]$.
+2.  (Truncated normal) Conditional on $z$, $T$ is Gaussian with mean $\eta^T\mu$ and variance $\sigma^2\|\eta\|^2$. Conditioning further on $T\in[V^-(z),V^+(z)]$ yields a truncated normal law.
+3.  (Pivot) Under $H_0$, the conditional CDF of a continuous distribution evaluated at the observation is uniform.
+
+Consider the lasso (with fixed $\lambda$):
+
+$$
+\hat\beta(\lambda) = \arg\min_{\beta\in\mathbb{R}^p}
+\frac12\|y-X\beta\|_2^2 + \lambda\|\beta\|_1.
+$$
+
+Let $E$ be the active set and $s_E\in\{-1,+1\}^{|E|}$ the active signs:
+
+$$
+E = \{j: \hat\beta_j(\lambda)\ne 0\},\qquad s_E = \text{sign}(\hat\beta_E(\lambda)).
+$$
+
+Assume $X_E$ has full column rank. Define the projection matrix
+
+$$
+P_E = X_E (X_E^T X_E)^{-1} X_E^T.
+$$
+
+Then the event $\{E,s_E \text{ selected by the lasso at }\lambda\}$ can be written as $Ay\le b$ with:
+
+$$
+A =
+\begin{pmatrix}
+X_{-E}^T(I-P_E)\\
+-\,X_{-E}^T(I-P_E)\\
+-\,\text{diag}(s_E)(X_E^T X_E)^{-1}X_E^T
+\end{pmatrix},
+\qquad
+b =
+\begin{pmatrix}
+\lambda \mathbf{1} - \lambda X_{-E}^T X_E (X_E^T X_E)^{-1} s_E\\
+\lambda \mathbf{1} + \lambda X_{-E}^T X_E (X_E^T X_E)^{-1} s_E\\
+-\,\lambda\,\text{diag}(s_E)(X_E^T X_E)^{-1} s_E
+\end{pmatrix}.
+$$
+
+This representation is derived from the KKT conditions; see [@lee2016exact] for details. For completeness, we verify the lasso polyhedral constraints from the KKT conditions. The lasso objective is
+
+$$
+\hat\beta(\lambda) = \arg\min_\beta \frac12\|y-X\beta\|_2^2 + \lambda\|\beta\|_1.
+$$
+
+The KKT conditions state that there exists a subgradient vector $z\in\mathbb{R}^p$ with
+
+$$
+X^T(y - X\hat\beta) = \lambda z,\qquad
+z_j =
+\begin{cases}
+\text{sign}(\hat\beta_j) & \hat\beta_j\ne 0,\\
+\in [-1,1] & \hat\beta_j = 0.
+\end{cases}
+$$
+
+Let $E=\{j:\hat\beta_j\ne 0\}$ and $s_E=\text{sign}(\hat\beta_E)$.
+
+**Step 1 (active coordinates).**\
+On $E$ we have $z_E=s_E$, hence
+
+$$
+X_E^T(y - X_E\hat\beta_E) = \lambda s_E
+\quad\Longrightarrow\quad
+\hat\beta_E = (X_E^T X_E)^{-1}(X_E^T y - \lambda s_E).
+$$
+
+**Step 2 (sign constraints).**\
+Requiring $\text{sign}(\hat\beta_E)=s_E$ is (up to a measure-zero boundary) equivalent to
+
+$$
+\text{diag}(s_E)\hat\beta_E \ge 0.
+$$
+
+Substitute the expression for $\hat\beta_E$:
+
+$$
+\text{diag}(s_E)(X_E^T X_E)^{-1}X_E^T y
+\ \ge\
+\lambda\,\text{diag}(s_E)(X_E^T X_E)^{-1}s_E.
+$$
+
+Rearranging gives the block of constraints
+
+$$
+-\,\text{diag}(s_E)(X_E^T X_E)^{-1}X_E^T y
+\ \le\
+-\,\lambda\,\text{diag}(s_E)(X_E^T X_E)^{-1}s_E.
+$$
+
+**Step 3 (inactive coordinates).**\
+For $j\notin E$ we need $|z_j|\le 1$, i.e.
+
+$$
+|X_j^T(y - X_E\hat\beta_E)| \le \lambda.
+$$
+
+Let $P_E = X_E(X_E^T X_E)^{-1}X_E^T$. Using the expression for $\hat\beta_E$,
+
+$$
+y - X_E\hat\beta_E
+= y - X_E(X_E^T X_E)^{-1}(X_E^T y - \lambda s_E)
+= (I-P_E)y + \lambda X_E (X_E^T X_E)^{-1}s_E.
+$$
+
+Therefore, for all inactive coordinates simultaneously,
+
+$$
+-\lambda\mathbf{1}
+\ \le\
+X_{-E}^T(I-P_E)y + \lambda X_{-E}^T X_E (X_E^T X_E)^{-1}s_E
+\ \le\ \lambda\mathbf{1}.
+$$
+
+Rearranging yields two blocks:
+
+$$
+X_{-E}^T(I-P_E)y
+\ \le\
+\lambda\mathbf{1} - \lambda X_{-E}^T X_E (X_E^T X_E)^{-1}s_E,
+$$
+
+and
+
+$$
+-\,X_{-E}^T(I-P_E)y
+\ \le\
+\lambda\mathbf{1} + \lambda X_{-E}^T X_E (X_E^T X_E)^{-1}s_E.
+$$
+
+**Step 4 (stacking).**\
+Stacking the inactive constraints (two blocks) together with the sign constraints produces exactly the $A$ and $b$ displayed above.
+
+A common “selected-model” target for $j\in E$ is:
+
+$$
+\theta_j(E) = e_j^T (X_E^T X_E)^{-1} X_E^T \mu,
+$$
+
+i.e. the population least-squares coefficient of $\mu$ onto columns $X_E$. This equals $\eta_j^T\mu$ with the contrast
+
+$$
+\eta_j = X_E (X_E^T X_E)^{-1} e_j \in \mathbb{R}^n,
+\qquad
+\eta_j^T y = e_j^T (X_E^T X_E)^{-1} X_E^T y = \hat\beta_{j,\text{LS}}(E).
+$$
+
+Then a selective test of $H_0:\theta_j(E)=0$ follows from Theorem @thm-polyhedral. However, note that if the true structural coefficient $\beta_j=0$, it is possible that $\theta_j(E)\ne 0$ when predictors are correlated and $E$ omits some active features.

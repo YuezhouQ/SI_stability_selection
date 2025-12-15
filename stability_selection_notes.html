@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.8.24">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="author" content="Yuezhou Qu">
+
+<title>Selective Inference for Stability Selection</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+  margin-bottom: 0em;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="stability_selection_notes_files/libs/clipboard/clipboard.min.js"></script>
+<script src="stability_selection_notes_files/libs/quarto-html/quarto.js" type="module"></script>
+<script src="stability_selection_notes_files/libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="stability_selection_notes_files/libs/quarto-html/axe/axe-check.js" type="module"></script>
+<script src="stability_selection_notes_files/libs/quarto-html/popper.min.js"></script>
+<script src="stability_selection_notes_files/libs/quarto-html/tippy.umd.min.js"></script>
+<script src="stability_selection_notes_files/libs/quarto-html/anchor.min.js"></script>
+<link href="stability_selection_notes_files/libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="stability_selection_notes_files/libs/quarto-html/quarto-syntax-highlighting-dc55a5b9e770e841cd82e46aadbfb9b0.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="stability_selection_notes_files/libs/bootstrap/bootstrap.min.js"></script>
+<link href="stability_selection_notes_files/libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="stability_selection_notes_files/libs/bootstrap/bootstrap-d6a003b94517c951b2d65075d42fb01b.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="quarto-light">
+
+<div id="quarto-content" class="page-columns page-rows-contents page-layout-article">
+<div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+  <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#overview" id="toc-overview" class="nav-link active" data-scroll-target="#overview">Overview</a></li>
+  <li><a href="#basic-multiple-testing-error-rates" id="toc-basic-multiple-testing-error-rates" class="nav-link" data-scroll-target="#basic-multiple-testing-error-rates">1. Basic multiple-testing error rates</a></li>
+  <li><a href="#stability-selection" id="toc-stability-selection" class="nav-link" data-scroll-target="#stability-selection">2. Stability selection</a>
+  <ul class="collapse">
+  <li><a href="#notations" id="toc-notations" class="nav-link" data-scroll-target="#notations">2.1 Notations</a></li>
+  <li><a href="#pfer-bound" id="toc-pfer-bound" class="nav-link" data-scroll-target="#pfer-bound">2.4 PFER bound</a></li>
+  </ul></li>
+  <li><a href="#selective-inference-via-polyhedral-conditioning" id="toc-selective-inference-via-polyhedral-conditioning" class="nav-link" data-scroll-target="#selective-inference-via-polyhedral-conditioning">3. Selective inference via polyhedral conditioning</a>
+  <ul class="collapse">
+  <li><a href="#notations-1" id="toc-notations-1" class="nav-link" data-scroll-target="#notations-1">3.1 Notations</a></li>
+  <li><a href="#the-polyhedral-lemma" id="toc-the-polyhedral-lemma" class="nav-link" data-scroll-target="#the-polyhedral-lemma">3.2 The polyhedral lemma</a></li>
+  </ul></li>
+  <li><a href="#post-stability-selection-inference-pssi" id="toc-post-stability-selection-inference-pssi" class="nav-link" data-scroll-target="#post-stability-selection-inference-pssi">4. Post-stability selection inference (<strong>PSSI)</strong></a>
+  <ul class="collapse">
+  <li><a href="#construction" id="toc-construction" class="nav-link" data-scroll-target="#construction">4.1 Construction</a></li>
+  <li><a href="#validity-theorems" id="toc-validity-theorems" class="nav-link" data-scroll-target="#validity-theorems">4.2 Validity theorems</a></li>
+  <li><a href="#consistency" id="toc-consistency" class="nav-link" data-scroll-target="#consistency">4.3 Consistency</a></li>
+  </ul></li>
+  <li><a href="#simulations" id="toc-simulations" class="nav-link" data-scroll-target="#simulations">5. Simulations</a>
+  <ul class="collapse">
+  <li><a href="#data-generator" id="toc-data-generator" class="nav-link" data-scroll-target="#data-generator">5.1 Data generator</a></li>
+  <li><a href="#sanity-check-conditional-uniformity-of-selective-p-values" id="toc-sanity-check-conditional-uniformity-of-selective-p-values" class="nav-link" data-scroll-target="#sanity-check-conditional-uniformity-of-selective-p-values">5.2 Sanity check: conditional uniformity of selective <span class="math inline">\(p\)</span>-values</a></li>
+  <li><a href="#ssi-under-the-global-null-fwer-check" id="toc-ssi-under-the-global-null-fwer-check" class="nav-link" data-scroll-target="#ssi-under-the-global-null-fwer-check">5.3 SSI under the global null: FWER check</a></li>
+  <li><a href="#sparse-alternative-power-illustration" id="toc-sparse-alternative-power-illustration" class="nav-link" data-scroll-target="#sparse-alternative-power-illustration">5.4 Sparse alternative: power illustration</a></li>
+  </ul></li>
+  <li><a href="#discussions" id="toc-discussions" class="nav-link" data-scroll-target="#discussions">6. Discussions</a>
+  <ul class="collapse">
+  <li><a href="#pssi-upgrades-the-classical-stability-selection" id="toc-pssi-upgrades-the-classical-stability-selection" class="nav-link" data-scroll-target="#pssi-upgrades-the-classical-stability-selection">6.1 PSSI upgrades the classical stability selection</a></li>
+  <li><a href="#dependence-considerations" id="toc-dependence-considerations" class="nav-link" data-scroll-target="#dependence-considerations">6.2 Dependence considerations</a></li>
+  </ul></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
+  <li><a href="#appendix" id="toc-appendix" class="nav-link" data-scroll-target="#appendix">Appendix</a>
+  <ul class="collapse">
+  <li><a href="#a.1-theoretical-details-for-the-polyhedral-lemma" id="toc-a.1-theoretical-details-for-the-polyhedral-lemma" class="nav-link" data-scroll-target="#a.1-theoretical-details-for-the-polyhedral-lemma">A.1 Theoretical details for the polyhedral lemma</a></li>
+  </ul></li>
+  </ul>
+</nav>
+</div>
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Selective Inference for Stability Selection</h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    <div>
+    <div class="quarto-title-meta-heading">Author</div>
+    <div class="quarto-title-meta-contents">
+             <p>Yuezhou Qu </p>
+          </div>
+  </div>
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="overview" class="level2">
+<h2 class="anchored" data-anchor-id="overview">Overview</h2>
+<p>This notebook consolidates the core ideas behind stability selection <span class="citation" data-cites="meinshausen2010stability shah2013variable">(<a href="#ref-meinshausen2010stability" role="doc-biblioref">Meinshausen and Bühlmann 2010</a>; <a href="#ref-shah2013variable" role="doc-biblioref">Shah and Samworth 2013</a>)</span> and selective (post-selection) inference for the lasso <span class="citation" data-cites="lee2016exact">(<a href="#ref-lee2016exact" role="doc-biblioref">Lee et al. 2016</a>)</span>, and then synthesizes them into a single framework that produces feature-level <span class="math inline">\(p\)</span>-values robust to subsampling randomness and tuning-parameter search (the lasso path / <span class="math inline">\(\lambda\)</span>-grid). In other words, we are exploring post stability selection inference. The general pipeline is summarized as below:</p>
+<ul>
+<li>Inside each subsample and each <span class="math inline">\(\lambda\)</span>, compute an exact selective <span class="math inline">\(p\)</span>-value (conditional on the lasso selection event <span class="citation" data-cites="lee2016exact">(<a href="#ref-lee2016exact" role="doc-biblioref">Lee et al. 2016</a>)</span>).</li>
+<li>Aggregate these selective <span class="math inline">\(p\)</span>-values over <span class="math inline">\(\lambda\)</span> and over subsamples via conservative multiple-testing-style combination rules (Bonferroni/Tippett, Fisher, Cauchy).</li>
+<li>Apply standard multiplicity control across features (FWER/FDR) to obtain a final selected set with interpretable inferential guarantees.</li>
+</ul>
+<p>For this notebook, we work with the simple case of Gaussian linear model with fixed design and known <span class="math inline">\(\sigma\)</span>. However, the result could be easily generalized to broader variable selection procedure.</p>
+<p><span class="math display">\[
+y = X\beta + \varepsilon,\qquad \varepsilon \sim N(0, \sigma^2 I_n).
+\]</span></p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Setup</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(glmnet)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-stderr">
+<pre><code>Loading required package: Matrix</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Loaded glmnet 4.1-10</code></pre>
+</div>
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(Matrix)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="co"># pssi</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(pssi)</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Printing</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="fu">options</span>(<span class="at">width =</span> <span class="dv">120</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+<p><strong>Acknowledgement:</strong> This project made use of ChatGPT-5 to assist with generating coding ideas, debugging, and refining the writing.</p>
+</section>
+<section id="basic-multiple-testing-error-rates" class="level2">
+<h2 class="anchored" data-anchor-id="basic-multiple-testing-error-rates">1. Basic multiple-testing error rates</h2>
+<p>Let <span class="math inline">\(H_{0,1},\dots,H_{0,p}\)</span> be hypotheses, with <span class="math inline">\(m_0\)</span> true nulls. We denote</p>
+<ul>
+<li><span class="math inline">\(R =\)</span> number of rejections (discoveries),</li>
+<li><span class="math inline">\(V =\)</span> number of false rejections (false discoveries).</li>
+</ul>
+<p><span class="math display">\[
+\text{FWER} = \mathbb{P}(V \ge 1),\qquad
+\text{PFER} = \mathbb{E}[V],\qquad
+\text{FDR} = \mathbb{E}\left[\frac{V}{R \vee 1}\right].
+\]</span></p>
+<p>Without <em>any</em> assumptions on dependence,</p>
+<p><span class="math display">\[
+\text{FWER} \le \mathbb{E}[V] \le m_0 \cdot \text{FWER}.
+\]</span></p>
+<p>This is because <span class="math inline">\(\mathbf{1}\{V\ge 1\} \le V\)</span>, and taking expectation gives <span class="math inline">\(\mathbb{P}(V\ge 1) \le \mathbb{E}[V]\)</span>. Also, <span class="math display">\[
+\mathbb{E}[V] = \sum_{k \in H_0} \mathbb{P}(\text{reject }k)
+\le \sum_{k\in H_0} \mathbb{P}(V\ge 1)
+= m_0 \cdot \mathbb{P}(V\ge 1).
+\]</span></p>
+<p>Classical stability selection primarily controls <span class="math inline">\(\mathbb{E}[V]\)</span> (PFER), while our aggregated selective <span class="math inline">\(p\)</span>-values naturally support FWER/FDR control.</p>
+</section>
+<section id="stability-selection" class="level2">
+<h2 class="anchored" data-anchor-id="stability-selection">2. Stability selection</h2>
+<p>Stability selection is a general procedure applied to base selectors (lasso, forward stepwise, etc.)<span class="citation" data-cites="meinshausen2010stability shah2013variable">(<a href="#ref-meinshausen2010stability" role="doc-biblioref">Meinshausen and Bühlmann 2010</a>; <a href="#ref-shah2013variable" role="doc-biblioref">Shah and Samworth 2013</a>)</span>.</p>
+<section id="notations" class="level3">
+<h3 class="anchored" data-anchor-id="notations">2.1 Notations</h3>
+<p>Let <span class="math inline">\(I \subset \{1,\dots,n\}\)</span> denote a random subsample (often of size <span class="math inline">\(\lfloor n/2\rfloor\)</span> without replacement). Let <span class="math inline">\(\hat S_\lambda(I) \subset \{1,\dots,p\}\)</span> denote the set of selected features at tuning parameter <span class="math inline">\(\lambda\)</span>. Define the <em>selection probability</em>:</p>
+<p><span class="math display">\[
+\Pi_k^\lambda = \mathbb{P}^*(k \in \hat S_\lambda(I)),
+\]</span></p>
+<p>where <span class="math inline">\(\mathbb{P}^*\)</span> denotes probability over the subsampling mechanism. With <span class="math inline">\(B\)</span> subsamples <span class="math inline">\(I_1,\dots,I_B\)</span>, estimate:</p>
+<p><span class="math display">\[
+\hat \Pi_k^\lambda = \frac{1}{B}\sum_{b=1}^B \mathbf{1}\{k \in \hat S_\lambda(I_b)\}.
+\]</span></p>
+<p>A typical stability selection output is the stability path <span class="math inline">\(\lambda \mapsto \hat\Pi_k^\lambda\)</span> and a final “stable” set</p>
+<p><span class="math display">\[
+\hat S^{\text{stable}}
+= \left\{k:\max_{\lambda\in\Lambda}\hat\Pi_k^\lambda \ge \pi_{\text{thr}}\right\},
+\qquad \pi_{\text{thr}} \in (0.5,1].
+\]</span></p>
+<p>Define the <em>path union</em> over <span class="math inline">\(\lambda\)</span> and the complexity quantity <span class="math inline">\(q_\Lambda\)</span></p>
+<p><span class="math display">\[
+\hat S_\Lambda(I) = \bigcup_{\lambda\in\Lambda} \hat S_\lambda(I),
+\qquad
+q_\Lambda = \mathbb{E}\bigl[|\hat S_\Lambda(I)|\bigr].
+\]</span></p>
+<p>Intuition: <span class="math inline">\(q_\Lambda\)</span> is the expected number of distinct features that appear along the <span class="math inline">\(\lambda\)</span> path in a typical subsample.</p>
+</section>
+<section id="pfer-bound" class="level3">
+<h3 class="anchored" data-anchor-id="pfer-bound">2.4 PFER bound</h3>
+<p>A central result in <span class="citation" data-cites="meinshausen2010stability">(<a href="#ref-meinshausen2010stability" role="doc-biblioref">Meinshausen and Bühlmann 2010</a>)</span> gives (under exchangeability of noise variables and a mild “not worse than random guessing” condition):</p>
+<p><span class="math display">\[
+\mathbb{E}[V] \le \frac{q_\Lambda^2}{p(2\pi_{\text{thr}}-1)}.
+\]</span></p>
+<p>Using Markov’s inequality, <span class="math inline">\(\mathbb{P}(V\ge 1)\le \mathbb{E}[V]\)</span>, so one can indirectly tune <span class="math inline">\((q_\Lambda,\pi_{\text{thr}})\)</span> to control FWER, though the theory is PFER-first.</p>
+</section>
+</section>
+<section id="selective-inference-via-polyhedral-conditioning" class="level2">
+<h2 class="anchored" data-anchor-id="selective-inference-via-polyhedral-conditioning">3. Selective inference via polyhedral conditioning</h2>
+<p>We follow the polyhedral selective-inference framework in <span class="citation" data-cites="lee2016exact">(<a href="#ref-lee2016exact" role="doc-biblioref">Lee et al. 2016</a>)</span>.</p>
+<section id="notations-1" class="level3">
+<h3 class="anchored" data-anchor-id="notations-1">3.1 Notations</h3>
+<p>If we report an interval or a test <strong>only after</strong> a data-dependent selection step, we want validity <em>conditional on selection</em>. A simple formulation (for a target parameter <span class="math inline">\(\theta(M)\)</span> depending on a selected model <span class="math inline">\(M\)</span>) is:</p>
+<p><span class="math display">\[
+\mathbb{P}\bigl(\theta(M) \in C_{j,M} \mid M \text{ selected}\bigr) \ge 1-\alpha.
+\]</span></p>
+<p>Assume</p>
+<p><span class="math display">\[
+y \sim N(\mu, \sigma^2 I_n),
+\]</span></p>
+<p>and the selection event can be written as a polyhedron:</p>
+<p><span class="math display">\[
+\mathcal{S} = \{y: Ay \le b\},
+\]</span></p>
+<p>for some matrix <span class="math inline">\(A\)</span> and vector <span class="math inline">\(b\)</span>. This is true for many procedures, including the lasso when conditioning on the active set and signs.</p>
+</section>
+<section id="the-polyhedral-lemma" class="level3">
+<h3 class="anchored" data-anchor-id="the-polyhedral-lemma">3.2 The polyhedral lemma</h3>
+<p>Fix a nonzero contrast vector <span class="math inline">\(\eta \in \mathbb{R}^n\)</span> and define the scalar statistic <span class="math inline">\(T=\eta^T y\)</span>. Let <span class="math inline">\(P_\eta\)</span> be the orthogonal projection onto <span class="math inline">\(\text{span}(\eta)\)</span>:</p>
+<p><span class="math display">\[
+P_\eta = \frac{\eta\eta^T}{\eta^T\eta},\qquad
+z = (I - P_\eta) y.
+\]</span></p>
+<p>Define</p>
+<p><span class="math display">\[
+a = \frac{A\eta}{\eta^T\eta}\in\mathbb{R}^m,\qquad
+\alpha(z) = Az\in\mathbb{R}^m.
+\]</span></p>
+<p>Then the event <span class="math inline">\(Ay \le b\)</span> becomes (using <span class="math inline">\(y=z + \eta T/(\eta^T\eta)\)</span>):</p>
+<p><span class="math display">\[
+\alpha(z) + aT \le b.
+\]</span></p>
+<p>Hence <span class="math inline">\(T\)</span> must lie in an interval <span class="math inline">\([V^-(z),V^+(z)]\)</span> where:</p>
+<p><span class="math display">\[
+V^-(z) = \max_{i: a_i &lt; 0} \frac{b_i-\alpha_i(z)}{a_i},
+\qquad
+V^+(z) = \min_{i: a_i &gt; 0} \frac{b_i-\alpha_i(z)}{a_i}.
+\]</span></p>
+<div id="thm-polyhedral" class="theorem">
+<p><span class="theorem-title"><strong>Theorem 1</strong></span> <strong>Theorem (Polyhedral lemma; truncated Gaussian pivot).</strong><br>
+Under <span class="math inline">\(y\sim N(\mu,\sigma^2 I_n)\)</span> and conditioning on <span class="math inline">\((Ay\le b, z)\)</span>, the distribution of <span class="math inline">\(T=\eta^T y\)</span> is univariate Gaussian with mean <span class="math inline">\(\eta^T\mu\)</span> and variance <span class="math inline">\(\sigma^2\|\eta\|_2^2\)</span>, truncated to <span class="math inline">\([V^-(z),V^+(z)]\)</span>:</p>
+<p><span class="math display">\[
+T\mid (Ay\le b, z)\ \sim\ N(\eta^T\mu, \sigma^2\|\eta\|_2^2)\ \text{truncated to}\ [V^-(z),V^+(z)].
+\]</span></p>
+<p>Consequently, under <span class="math inline">\(H_0:\eta^T\mu=0\)</span>, the pivot</p>
+<p><span class="math display">\[
+U = F_{0,\sigma^2\|\eta\|_2^2}^{[V^-(z),V^+(z)]}(T)
+\]</span></p>
+<p>satisfies <span class="math inline">\(U \sim \text{Unif}(0,1)\)</span> conditional on <span class="math inline">\((Ay\le b)\)</span>.</p>
+</div>
+<p>The proof of this result is detailed in the appendix.</p>
+</section>
+</section>
+<section id="post-stability-selection-inference-pssi" class="level2">
+<h2 class="anchored" data-anchor-id="post-stability-selection-inference-pssi">4. Post-stability selection inference (<strong>PSSI)</strong></h2>
+<section id="construction" class="level3">
+<h3 class="anchored" data-anchor-id="construction">4.1 Construction</h3>
+<p>Consider <span class="math inline">\(B\)</span> subsamples <span class="math inline">\(I_1,\dots,I_B\)</span> (e.g.&nbsp;half-samples) and a <span class="math inline">\(\lambda\)</span> grid <span class="math inline">\(\Lambda\)</span> of size <span class="math inline">\(|\Lambda|\)</span>. For each <span class="math inline">\((b,\lambda)\)</span>, compute selective p-values for each feature <span class="math inline">\(k\)</span>:</p>
+<p><span class="math display">\[
+p_{b,\lambda,k} =
+\begin{cases}
+\text{selective p-value for }k &amp; \text{if } k\in \hat S_\lambda(I_b),\\
+1 &amp; \text{otherwise}.
+\end{cases}
+\]</span></p>
+<p>Then aggregate over <span class="math inline">\(\lambda\)</span> within a subsample using a Bonferroni-safe minimum:</p>
+<p><span class="math display">\[
+p_{b,k}^{(\Lambda)} = \min\left\{1,\ |\Lambda|\min_{\lambda\in\Lambda} p_{b,\lambda,k}\right\}.
+\]</span></p>
+<p>Finally aggregate over subsamples. A conservative dependence-robust choice is another Bonferroni minimum:</p>
+<p><span class="math display">\[
+p_k^{\text{SSI}} = \min\left\{1,\ B\min_{b=1,\dots,B} p_{b,k}^{(\Lambda)}\right\}.
+\]</span></p>
+<p>Other combination rules (Fisher <span class="citation" data-cites="fisher1932statistical">(<a href="#ref-fisher1932statistical" role="doc-biblioref">Fisher 1932</a>)</span>, Tippett <span class="citation" data-cites="tippett1931methods">(<a href="#ref-tippett1931methods" role="doc-biblioref">Tippett 1931</a>)</span>, Cauchy <span class="citation" data-cites="liu2020cauchy">(<a href="#ref-liu2020cauchy" role="doc-biblioref">Liu and Xie 2020</a>)</span>) can be used, but may require additional assumptions for exactness.</p>
+<div id="alg-ssi" class="algorithm theorem">
+<p><span class="theorem-title"><strong>Algorithm 1</strong></span> <strong>Algorithm (PSSI with Bonferroni/Tippett aggregation).</strong></p>
+<p><strong>Input:</strong> data <span class="math inline">\((X,y)\)</span>; subsample size <span class="math inline">\(m\)</span>; number of subsamples <span class="math inline">\(B\)</span>; <span class="math inline">\(\lambda\)</span> grid <span class="math inline">\(\Lambda\)</span>; selective p-value routine that returns a valid <span class="math inline">\(p_{b,\lambda,k}\)</span> conditional on selection.</p>
+<ol type="1">
+<li>For <span class="math inline">\(b=1,\dots,B\)</span>:
+<ol type="1">
+<li>Draw a subsample <span class="math inline">\(I_b\subset\{1,\dots,n\}\)</span> of size <span class="math inline">\(m\)</span> (without replacement).</li>
+<li>For each <span class="math inline">\(\lambda\in\Lambda\)</span>:
+<ol type="1">
+<li>Fit the lasso on <span class="math inline">\((X_{I_b},y_{I_b})\)</span> at <span class="math inline">\(\lambda\)</span> and record the selected active set and signs <span class="math inline">\((E_{b,\lambda}, s_{b,\lambda})\)</span>.</li>
+<li>For each feature <span class="math inline">\(k\)</span>:
+<ul>
+<li>If <span class="math inline">\(k\in E_{b,\lambda}\)</span> compute the selective <span class="math inline">\(p\)</span>-value <span class="math inline">\(p_{b,\lambda,k}\)</span> (conditioning on <span class="math inline">\((E_{b,\lambda},s_{b,\lambda})\)</span>).</li>
+<li>Else set <span class="math inline">\(p_{b,\lambda,k}=1\)</span>.</li>
+</ul></li>
+</ol></li>
+<li>Aggregate over <span class="math inline">\(\lambda\)</span>: <span class="math display">\[
+p_{b,k}^{(\Lambda)} = \min\left\{1,\ |\Lambda|\min_{\lambda\in\Lambda} p_{b,\lambda,k}\right\}.
+\]</span></li>
+</ol></li>
+<li>Aggregate over subsamples: <span class="math display">\[
+p_k^{\text{SSI}} = \min\left\{1,\ B\min_{b=1,\dots,B} p_{b,k}^{(\Lambda)}\right\}.
+\]</span></li>
+</ol>
+<p><strong>Output:</strong> valid feature-level SSI p-values <span class="math inline">\((p_k^{\text{SSI}})_{k=1}^p\)</span>.</p>
+</div>
+</section>
+<section id="validity-theorems" class="level3">
+<h3 class="anchored" data-anchor-id="validity-theorems">4.2 Validity theorems</h3>
+<p>We now give assumption-light guarantees for the Bonferroni/Tippett-style post selection inference.</p>
+<div id="lemma1" class="theorem">
+<section id="lemma-1-mixture-with-p1-is-super-uniform" class="level4">
+<h4 class="anchored" data-anchor-id="lemma-1-mixture-with-p1-is-super-uniform">Lemma 1: Mixture with <span class="math inline">\(p=1\)</span> is super-uniform</h4>
+<p>Suppose that for a given <span class="math inline">\((b,\lambda,k)\)</span>, conditional on the selection event <span class="math inline">\(\{k\in \hat S_\lambda(I_b)\}\)</span>, the selective <span class="math inline">\(p\)</span>-value is exact:</p>
+<p><span class="math display">\[
+p_{b,\lambda,k}\mid\{k\in \hat S_\lambda(I_b)\}\ \sim \ \text{Unif}(0,1)
+\quad\text{under }H_{0,k}.
+\]</span></p>
+<p>Define <span class="math inline">\(p_{b,\lambda,k}=1\)</span> when <span class="math inline">\(k\notin \hat S_\lambda(I_b)\)</span>. Then, under <span class="math inline">\(H_{0,k}\)</span>, for all <span class="math inline">\(t\in[0,1]\)</span>:</p>
+<p><span class="math display">\[
+\mathbb{P}(p_{b,\lambda,k}\le t) \le t.
+\]</span></p>
+</section>
+</div>
+<p><strong>Proof.</strong> Let <span class="math inline">\(\pi = \mathbb{P}(k\in \hat S_\lambda(I_b))\)</span>. Then</p>
+<p><span class="math display">\[
+\mathbb{P}(p_{b,\lambda,k}\le t)
+= \mathbb{P}(k\in \hat S_\lambda(I_b))\cdot \mathbb{P}(p_{b,\lambda,k}\le t \mid k\in \hat S_\lambda(I_b))
+= \pi \cdot t \le t.
+\]</span></p>
+<p>So each <span class="math inline">\(p_{b,\lambda,k}\)</span> is super-uniform under the null, even unconditionally over the selection randomness and subsampling. <span class="math inline">\(\square\)</span></p>
+<div id="lemma2" class="theorem">
+<section id="lemma-2-bonferroni-over-lambda-yields-a-valid-p-value" class="level4">
+<h4 class="anchored" data-anchor-id="lemma-2-bonferroni-over-lambda-yields-a-valid-p-value">Lemma 2: Bonferroni over <span class="math inline">\(\lambda\)</span> yields a valid <span class="math inline">\(p\)</span>-value</h4>
+<p>Assume each <span class="math inline">\(p_{b,\lambda,k}\)</span> is super-uniform under <span class="math inline">\(H_{0,k}\)</span>. Then for any fixed <span class="math inline">\(b\)</span>,</p>
+<p><span class="math display">\[
+p_{b,k}^{(\Lambda)} = \min\left\{1,\ |\Lambda|\min_{\lambda\in\Lambda} p_{b,\lambda,k}\right\}
+\]</span></p>
+<p>is also super-uniform under <span class="math inline">\(H_{0,k}\)</span>.</p>
+</section>
+</div>
+<p><strong>Proof.</strong> For <span class="math inline">\(t\in[0,1]\)</span>,</p>
+<p><span class="math display">\[
+\mathbb{P}(p_{b,k}^{(\Lambda)} \le t)
+= \mathbb{P}\left(\min_{\lambda\in\Lambda} p_{b,\lambda,k} \le \frac{t}{|\Lambda|}\right)
+\le \sum_{\lambda\in\Lambda} \mathbb{P}\left(p_{b,\lambda,k} \le \frac{t}{|\Lambda|}\right)
+\le |\Lambda| \cdot \frac{t}{|\Lambda|} = t.
+\]</span></p>
+<p>Note we only used the union bound; no independence is required. <span class="math inline">\(\square\)</span></p>
+<div id="thm1" class="theorem">
+<section id="theorem-1-bonferroni-over-subsamples-yields-a-valid-ssi-p-value" class="level4">
+<h4 class="anchored" data-anchor-id="theorem-1-bonferroni-over-subsamples-yields-a-valid-ssi-p-value">Theorem 1: Bonferroni over subsamples yields a valid SSI <span class="math inline">\(p\)</span>-value</h4>
+<p>Assume each <span class="math inline">\(p_{b,k}^{(\Lambda)}\)</span> is super-uniform under <span class="math inline">\(H_{0,k}\)</span>. Then</p>
+<p><span class="math display">\[
+p_k^{\text{PSSI}} = \min\left\{1,\ B\min_{b=1,\dots,B} p_{b,k}^{(\Lambda)}\right\}
+\]</span></p>
+<p>is super-uniform under <span class="math inline">\(H_{0,k}\)</span>.</p>
+</section>
+</div>
+<p><strong>Proof.</strong> Identical to Lemma 2, replacing <span class="math inline">\(\lambda\in\Lambda\)</span> by <span class="math inline">\(b\in\{1,\dots,B\}\)</span>. No independence across subsamples is needed. <span class="math inline">\(\square\)</span></p>
+<div id="cor1" class="theorem">
+<section id="corollary-fwerfdr-control-across-features" class="level4">
+<h4 class="anchored" data-anchor-id="corollary-fwerfdr-control-across-features">Corollary: FWER/FDR control across features</h4>
+<p>Let <span class="math inline">\((p_k^{\text{SSI}})_{k=1}^p\)</span> be valid (super-uniform) under their nulls.</p>
+<ul>
+<li>Applying Holm’s step-down procedure <span class="citation" data-cites="holm1979simple">(<a href="#ref-holm1979simple" role="doc-biblioref">Holm 1979</a>)</span> at level <span class="math inline">\(\alpha\)</span> controls FWER at <span class="math inline">\(\alpha\)</span>.</li>
+<li>Applying Benjamini–Yekutieli (BY) controls FDR at level <span class="math inline">\(q\)</span> under arbitrary dependence <span class="citation" data-cites="benjamini2001control">(<a href="#ref-benjamini2001control" role="doc-biblioref">Benjamini and Yekutieli 2001</a>)</span>.</li>
+<li>Applying Benjamini–Hochberg (BH) controls FDR under independence/PRDS-type conditions <span class="citation" data-cites="benjamini1995controlling">(<a href="#ref-benjamini1995controlling" role="doc-biblioref">Benjamini and Hochberg 1995</a>)</span>.</li>
+</ul>
+</section>
+</div>
+</section>
+<section id="consistency" class="level3">
+<h3 class="anchored" data-anchor-id="consistency">4.3 Consistency</h3>
+<p>The following proposition formalizes the intuition that PSSI is more preferable when a true signal is selected in <em>some</em> <span class="math inline">\((b,\lambda)\)</span> with non-vanishing probability, and the selective test has power when the signal is present.</p>
+<div id="prop-consistency" class="proposition">
+<p><strong>Proposition (One-sided consistency).</strong><br>
+Fix a feature <span class="math inline">\(k\)</span> with an alternative <span class="math inline">\(H_{1,k}\)</span> such that there exists <span class="math inline">\(\lambda^\star\in\Lambda\)</span> for which</p>
+<ol type="1">
+<li>(Stable selection) <span class="math inline">\(\mathbb{P}(k\in \hat S_{\lambda^\star}(I_b)) \to 1\)</span> as <span class="math inline">\(n\to\infty\)</span>, and<br>
+</li>
+<li>(Selective power) conditional on <span class="math inline">\(k\in \hat S_{\lambda^\star}(I_b)\)</span>, we have <span class="math inline">\(p_{b,\lambda^\star,k}\to 0\)</span> in probability.</li>
+</ol>
+<p>Then the Bonferroni/Tippett PSSI p-value satisfies <span class="math inline">\(p_k^{\text{PSSI}} \to 0\)</span> in probability as <span class="math inline">\(n\to\infty\)</span>.</p>
+</div>
+<p><strong>Proof.</strong> Under (1) and (2), for any <span class="math inline">\(\epsilon&gt;0\)</span>:</p>
+<p><span class="math display">\[
+\mathbb{P}\Bigl(\min_{\lambda\in\Lambda} p_{b,\lambda,k} \le \epsilon\Bigr)
+\ge \mathbb{P}\bigl(p_{b,\lambda^\star,k}\le \epsilon,\ k\in \hat S_{\lambda^\star}(I_b)\bigr)
+\to 1.
+\]</span></p>
+<p>Thus <span class="math inline">\(\min_{\lambda\in\Lambda}p_{b,\lambda,k}\to 0\)</span> in probability, so <span class="math inline">\(p_{b,k}^{(\Lambda)}\to 0\)</span> in probability. Repeating the same argument across <span class="math inline">\(b\)</span> yields <span class="math inline">\(\min_b p_{b,k}^{(\Lambda)}\to 0\)</span> in probability, hence <span class="math inline">\(p_k^{\text{PSSI}}\to 0\)</span>. <span class="math inline">\(\square\)</span></p>
+<p>This proposition is intentionally modular, that it does not assume a particular base selector beyond the existence of a selective test and a “stability” regime.</p>
+</section>
+</section>
+<section id="simulations" class="level2">
+<h2 class="anchored" data-anchor-id="simulations">5. Simulations</h2>
+<p>We implement:</p>
+<ol type="1">
+<li>Lasso fit (via coordinate descent in <code>glmnet</code> (warm-started path)) for each <span class="math inline">\((b,\lambda)\)</span>,</li>
+<li>Polyhedral constraints <span class="math inline">\((A,b)\)</span> for the lasso selection event,</li>
+<li>Truncation limits <span class="math inline">\([V^-,V^+]\)</span> for each selected coefficient,</li>
+<li>Exact two-sided truncated-normal <span class="math inline">\(p\)</span>-values,</li>
+<li>PSSI aggregation across <span class="math inline">\(\lambda\)</span> and subsamples.</li>
+</ol>
+<p>We verify two core theoretical claims:</p>
+<ol type="1">
+<li><strong>(Super-uniformity)</strong> Under <span class="math inline">\(\beta=0\)</span>, PSSI p-values should be conservative and FWER should be controlled after Holm/Bonferroni.</li>
+<li><strong>(Consistency)</strong> Under sparse alternatives, signals should yield small SSI p-values with increasing <span class="math inline">\(n\)</span>.</li>
+</ol>
+<section id="data-generator" class="level3">
+<h3 class="anchored" data-anchor-id="data-generator">5.1 Data generator</h3>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>equicorrelated_X <span class="ot">&lt;-</span> <span class="cf">function</span>(n, p, rho) {</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>  Z <span class="ot">&lt;-</span> <span class="fu">matrix</span>(<span class="fu">rnorm</span>(n <span class="sc">*</span> p), n, p)</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>  common <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(n)</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>  X <span class="ot">&lt;-</span> <span class="fu">sqrt</span>(<span class="dv">1</span> <span class="sc">-</span> rho) <span class="sc">*</span> Z <span class="sc">+</span> <span class="fu">sqrt</span>(rho) <span class="sc">*</span> common</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>  std <span class="ot">&lt;-</span> <span class="fu">standardize_Xy</span>(X, <span class="fu">rep</span>(<span class="dv">0</span>, n))</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>  std<span class="sc">$</span>X</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>simulate_linear <span class="ot">&lt;-</span> <span class="cf">function</span>(n, p, s, beta_signal, sigma, rho) {</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>  X <span class="ot">&lt;-</span> <span class="fu">equicorrelated_X</span>(n, p, rho)</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>  beta <span class="ot">&lt;-</span> <span class="fu">rep</span>(<span class="dv">0</span>, p)</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>  beta[<span class="fu">seq_len</span>(s)] <span class="ot">&lt;-</span> beta_signal</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>  y <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(X <span class="sc">%*%</span> beta) <span class="sc">+</span> sigma <span class="sc">*</span> <span class="fu">rnorm</span>(n)</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>  y <span class="ot">&lt;-</span> y <span class="sc">-</span> <span class="fu">mean</span>(y)</span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">list</span>(<span class="at">X =</span> X, <span class="at">y =</span> y, <span class="at">beta =</span> beta)</span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+</section>
+<section id="sanity-check-conditional-uniformity-of-selective-p-values" class="level3">
+<h3 class="anchored" data-anchor-id="sanity-check-conditional-uniformity-of-selective-p-values">5.2 Sanity check: conditional uniformity of selective <span class="math inline">\(p\)</span>-values</h3>
+<p>We check that <em>conditional on being selected</em>, lasso selective p-values for a null feature look uniform.</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>conditional_uniformity_check <span class="ot">&lt;-</span> <span class="cf">function</span>(</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">reps =</span> <span class="dv">300</span>,</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">n =</span> <span class="dv">80</span>,</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">p =</span> <span class="dv">20</span>,</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">rho =</span> <span class="fl">0.2</span>,</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">sigma =</span> <span class="fl">1.0</span>,</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">lam_factor =</span> <span class="fl">0.6</span>,</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">feature_index =</span> <span class="dv">1</span>,</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">seed =</span> <span class="dv">123</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>) {</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">set.seed</span>(seed)</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>  selected_pvals <span class="ot">&lt;-</span> <span class="fu">c</span>()</span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (r <span class="cf">in</span> <span class="fu">seq_len</span>(reps)) {</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>    X <span class="ot">&lt;-</span> <span class="fu">equicorrelated_X</span>(n, p, rho)</span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>    y <span class="ot">&lt;-</span> sigma <span class="sc">*</span> <span class="fu">rnorm</span>(n)</span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>    y <span class="ot">&lt;-</span> y <span class="sc">-</span> <span class="fu">mean</span>(y)</span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>    lam_max <span class="ot">&lt;-</span> <span class="fu">max</span>(<span class="fu">abs</span>(<span class="fu">crossprod</span>(X, y)))</span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a>    lam <span class="ot">&lt;-</span> lam_factor <span class="sc">*</span> lam_max</span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a>    beta_hat <span class="ot">&lt;-</span> <span class="fu">lasso_fit_glmnet</span>(X, y, lam)</span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a>    out <span class="ot">&lt;-</span> <span class="fu">lasso_selective_pvalues</span>(X, y, lam, <span class="at">sigma =</span> sigma, <span class="at">beta_hat =</span> beta_hat)</span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (feature_index <span class="sc">%in%</span> out<span class="sc">$</span>active) {</span>
+<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a>      selected_pvals <span class="ot">&lt;-</span> <span class="fu">c</span>(selected_pvals, out<span class="sc">$</span>pvals[feature_index])</span>
+<span id="cb6-27"><a href="#cb6-27" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb6-28"><a href="#cb6-28" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb6-29"><a href="#cb6-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-30"><a href="#cb6-30" aria-hidden="true" tabindex="-1"></a>  ks <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="fu">length</span>(selected_pvals) <span class="sc">&gt;</span> <span class="dv">20</span>) <span class="fu">ks.test</span>(selected_pvals, <span class="st">"punif"</span>) <span class="cf">else</span> <span class="cn">NULL</span></span>
+<span id="cb6-31"><a href="#cb6-31" aria-hidden="true" tabindex="-1"></a>  <span class="fu">list</span>(<span class="at">selected_pvals =</span> selected_pvals, <span class="at">ks =</span> ks)</span>
+<span id="cb6-32"><a href="#cb6-32" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb6-33"><a href="#cb6-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-34"><a href="#cb6-34" aria-hidden="true" tabindex="-1"></a>res <span class="ot">&lt;-</span> <span class="fu">conditional_uniformity_check</span>()</span>
+<span id="cb6-35"><a href="#cb6-35" aria-hidden="true" tabindex="-1"></a><span class="fu">length</span>(res<span class="sc">$</span>selected_pvals)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 60</code></pre>
+</div>
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>res<span class="sc">$</span>ks</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+    Exact one-sample Kolmogorov-Smirnov test
+
+data:  selected_pvals
+D = 0.082638, p-value = 0.7762
+alternative hypothesis: two-sided</code></pre>
+</div>
+</div>
+</section>
+<section id="ssi-under-the-global-null-fwer-check" class="level3">
+<h3 class="anchored" data-anchor-id="ssi-under-the-global-null-fwer-check">5.3 SSI under the global null: FWER check</h3>
+<p>We estimate (by Monte Carlo) the family-wise error rate when applying Holm to SSI p-values.</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>estimate_fwer <span class="ot">&lt;-</span> <span class="cf">function</span>(</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">reps =</span> <span class="dv">100</span>,</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">n =</span> <span class="dv">100</span>,</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">p =</span> <span class="dv">30</span>,</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">rho =</span> <span class="fl">0.2</span>,</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">sigma =</span> <span class="fl">1.0</span>,</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">cfg =</span> <span class="fu">SSIConfig</span>(<span class="at">B =</span> <span class="dv">10</span>, <span class="at">n_lams =</span> <span class="dv">6</span>, <span class="at">lam_min_ratio =</span> <span class="fl">0.2</span>, <span class="at">seed =</span> <span class="dv">0</span>),</span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">alpha =</span> <span class="fl">0.1</span>,</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">multiplicity =</span> <span class="st">"holm"</span>,</span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">seed =</span> <span class="dv">2025</span></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a>) {</span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">set.seed</span>(seed)</span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a>  any_false <span class="ot">&lt;-</span> <span class="dv">0</span></span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (r <span class="cf">in</span> <span class="fu">seq_len</span>(reps)) {</span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a>    X <span class="ot">&lt;-</span> <span class="fu">equicorrelated_X</span>(n, p, rho)</span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a>    y <span class="ot">&lt;-</span> sigma <span class="sc">*</span> <span class="fu">rnorm</span>(n)</span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a>    y <span class="ot">&lt;-</span> y <span class="sc">-</span> <span class="fu">mean</span>(y)</span>
+<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a>    cfg_r <span class="ot">&lt;-</span> cfg</span>
+<span id="cb10-21"><a href="#cb10-21" aria-hidden="true" tabindex="-1"></a>    cfg_r<span class="sc">$</span>seed <span class="ot">&lt;-</span> <span class="fu">sample.int</span>(<span class="fl">1e9</span>, <span class="dv">1</span>)</span>
+<span id="cb10-22"><a href="#cb10-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-23"><a href="#cb10-23" aria-hidden="true" tabindex="-1"></a>    out <span class="ot">&lt;-</span> <span class="fu">ssi_fit</span>(X, y, <span class="at">sigma =</span> sigma, <span class="at">cfg =</span> cfg_r)</span>
+<span id="cb10-24"><a href="#cb10-24" aria-hidden="true" tabindex="-1"></a>    adj <span class="ot">&lt;-</span> <span class="fu">multiplicity_adjust</span>(out<span class="sc">$</span>pvals_final, <span class="at">method =</span> multiplicity, <span class="at">alpha =</span> alpha)</span>
+<span id="cb10-25"><a href="#cb10-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-26"><a href="#cb10-26" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="fu">any</span>(adj<span class="sc">$</span>reject)) any_false <span class="ot">&lt;-</span> any_false <span class="sc">+</span> <span class="dv">1</span></span>
+<span id="cb10-27"><a href="#cb10-27" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb10-28"><a href="#cb10-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-29"><a href="#cb10-29" aria-hidden="true" tabindex="-1"></a>  any_false <span class="sc">/</span> reps</span>
+<span id="cb10-30"><a href="#cb10-30" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb10-31"><a href="#cb10-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-32"><a href="#cb10-32" aria-hidden="true" tabindex="-1"></a>fwer_hat <span class="ot">&lt;-</span> <span class="fu">estimate_fwer</span>(<span class="at">reps =</span> <span class="dv">50</span>)</span>
+<span id="cb10-33"><a href="#cb10-33" aria-hidden="true" tabindex="-1"></a>fwer_hat</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 0.02</code></pre>
+</div>
+</div>
+</section>
+<section id="sparse-alternative-power-illustration" class="level3">
+<h3 class="anchored" data-anchor-id="sparse-alternative-power-illustration">5.4 Sparse alternative: power illustration</h3>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>run_one_alternative_demo <span class="ot">&lt;-</span> <span class="cf">function</span>(</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">n =</span> <span class="dv">120</span>,</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">p =</span> <span class="dv">40</span>,</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">s =</span> <span class="dv">6</span>,</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">beta_signal =</span> <span class="fl">1.0</span>,</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">rho =</span> <span class="fl">0.2</span>,</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">sigma =</span> <span class="fl">1.0</span>,</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">cfg =</span> <span class="fu">SSIConfig</span>(<span class="at">B =</span> <span class="dv">15</span>, <span class="at">n_lams =</span> <span class="dv">8</span>, <span class="at">lam_min_ratio =</span> <span class="fl">0.15</span>, <span class="at">seed =</span> <span class="dv">1</span>),</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">alpha =</span> <span class="fl">0.1</span>,</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">multiplicity =</span> <span class="st">"holm"</span>,</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">seed =</span> <span class="dv">777</span></span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>) {</span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">set.seed</span>(seed)</span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>  dat <span class="ot">&lt;-</span> <span class="fu">simulate_linear</span>(n, p, s, beta_signal, sigma, rho)</span>
+<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a>  X <span class="ot">&lt;-</span> dat<span class="sc">$</span>X</span>
+<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a>  y <span class="ot">&lt;-</span> dat<span class="sc">$</span>y</span>
+<span id="cb12-17"><a href="#cb12-17" aria-hidden="true" tabindex="-1"></a>  beta <span class="ot">&lt;-</span> dat<span class="sc">$</span>beta</span>
+<span id="cb12-18"><a href="#cb12-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-19"><a href="#cb12-19" aria-hidden="true" tabindex="-1"></a>  out <span class="ot">&lt;-</span> <span class="fu">ssi_fit</span>(X, y, <span class="at">sigma =</span> sigma, <span class="at">cfg =</span> cfg)</span>
+<span id="cb12-20"><a href="#cb12-20" aria-hidden="true" tabindex="-1"></a>  adj <span class="ot">&lt;-</span> <span class="fu">multiplicity_adjust</span>(out<span class="sc">$</span>pvals_final, <span class="at">method =</span> multiplicity, <span class="at">alpha =</span> alpha)</span>
+<span id="cb12-21"><a href="#cb12-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-22"><a href="#cb12-22" aria-hidden="true" tabindex="-1"></a>  df <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb12-23"><a href="#cb12-23" aria-hidden="true" tabindex="-1"></a>    <span class="at">feature =</span> <span class="fu">seq_len</span>(p),</span>
+<span id="cb12-24"><a href="#cb12-24" aria-hidden="true" tabindex="-1"></a>    <span class="at">beta_true =</span> beta,</span>
+<span id="cb12-25"><a href="#cb12-25" aria-hidden="true" tabindex="-1"></a>    <span class="at">p_ssi =</span> out<span class="sc">$</span>pvals_final,</span>
+<span id="cb12-26"><a href="#cb12-26" aria-hidden="true" tabindex="-1"></a>    <span class="at">p_adj =</span> adj<span class="sc">$</span>p_adj,</span>
+<span id="cb12-27"><a href="#cb12-27" aria-hidden="true" tabindex="-1"></a>    <span class="at">reject =</span> adj<span class="sc">$</span>reject</span>
+<span id="cb12-28"><a href="#cb12-28" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb12-29"><a href="#cb12-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-30"><a href="#cb12-30" aria-hidden="true" tabindex="-1"></a>  df[<span class="fu">order</span>(df<span class="sc">$</span>p_ssi), , drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb12-31"><a href="#cb12-31" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb12-32"><a href="#cb12-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-33"><a href="#cb12-33" aria-hidden="true" tabindex="-1"></a>df_demo <span class="ot">&lt;-</span> <span class="fu">run_one_alternative_demo</span>()</span>
+<span id="cb12-34"><a href="#cb12-34" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(df_demo, <span class="dv">12</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>   feature beta_true        p_ssi        p_adj reject
+1        1         1 0.000000e+00 0.000000e+00   TRUE
+2        2         1 0.000000e+00 0.000000e+00   TRUE
+4        4         1 0.000000e+00 0.000000e+00   TRUE
+5        5         1 0.000000e+00 0.000000e+00   TRUE
+6        6         1 0.000000e+00 0.000000e+00   TRUE
+23      23         0 0.000000e+00 0.000000e+00   TRUE
+3        3         1 3.145638e-08 1.069517e-06   TRUE
+16      16         0 9.735850e-03 3.212831e-01  FALSE
+31      31         0 7.967689e-01 1.000000e+00  FALSE
+11      11         0 9.404234e-01 1.000000e+00  FALSE
+7        7         0 1.000000e+00 1.000000e+00  FALSE
+8        8         0 1.000000e+00 1.000000e+00  FALSE</code></pre>
+</div>
+</div>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">x =</span> <span class="fu">seq_len</span>(<span class="fu">nrow</span>(df_demo)),</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">y =</span> df_demo<span class="sc">$</span>p_ssi,</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">log =</span> <span class="st">"y"</span>,</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">pch =</span> <span class="dv">19</span>,</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">xlab =</span> <span class="st">"features sorted by SSI p-value rank"</span>,</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">ylab =</span> <span class="st">"SSI p-value (log scale)"</span></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning in xy.coords(x, y, xlabel, ylabel, log): 6 y values &lt;= 0 omitted from logarithmic plot</code></pre>
+</div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="stability_selection_notes_files/figure-html/unnamed-chunk-6-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<section id="monte-carlo-powerfwer-summary" class="level4">
+<h4 class="anchored" data-anchor-id="monte-carlo-powerfwer-summary">Monte Carlo power/FWER summary</h4>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>estimate_power_and_fwer <span class="ot">&lt;-</span> <span class="cf">function</span>(</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">reps =</span> <span class="dv">50</span>,</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">n =</span> <span class="dv">120</span>,</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">p =</span> <span class="dv">40</span>,</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">s =</span> <span class="dv">6</span>,</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">beta_signal =</span> <span class="fl">1.0</span>,</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">rho =</span> <span class="fl">0.2</span>,</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">sigma =</span> <span class="fl">1.0</span>,</span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">cfg =</span> <span class="fu">SSIConfig</span>(<span class="at">B =</span> <span class="dv">15</span>, <span class="at">n_lams =</span> <span class="dv">8</span>, <span class="at">lam_min_ratio =</span> <span class="fl">0.15</span>, <span class="at">seed =</span> <span class="dv">0</span>),</span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">alpha =</span> <span class="fl">0.1</span>,</span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">multiplicity =</span> <span class="st">"holm"</span>,</span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>  <span class="at">seed =</span> <span class="dv">999</span></span>
+<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a>) {</span>
+<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">set.seed</span>(seed)</span>
+<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a>  fwer <span class="ot">&lt;-</span> <span class="dv">0</span></span>
+<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a>  power_sum <span class="ot">&lt;-</span> <span class="dv">0</span></span>
+<span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-18"><a href="#cb16-18" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (r <span class="cf">in</span> <span class="fu">seq_len</span>(reps)) {</span>
+<span id="cb16-19"><a href="#cb16-19" aria-hidden="true" tabindex="-1"></a>    dat <span class="ot">&lt;-</span> <span class="fu">simulate_linear</span>(n, p, s, beta_signal, sigma, rho)</span>
+<span id="cb16-20"><a href="#cb16-20" aria-hidden="true" tabindex="-1"></a>    X <span class="ot">&lt;-</span> dat<span class="sc">$</span>X</span>
+<span id="cb16-21"><a href="#cb16-21" aria-hidden="true" tabindex="-1"></a>    y <span class="ot">&lt;-</span> dat<span class="sc">$</span>y</span>
+<span id="cb16-22"><a href="#cb16-22" aria-hidden="true" tabindex="-1"></a>    beta <span class="ot">&lt;-</span> dat<span class="sc">$</span>beta</span>
+<span id="cb16-23"><a href="#cb16-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-24"><a href="#cb16-24" aria-hidden="true" tabindex="-1"></a>    cfg_r <span class="ot">&lt;-</span> cfg</span>
+<span id="cb16-25"><a href="#cb16-25" aria-hidden="true" tabindex="-1"></a>    cfg_r<span class="sc">$</span>seed <span class="ot">&lt;-</span> <span class="fu">sample.int</span>(<span class="fl">1e9</span>, <span class="dv">1</span>)</span>
+<span id="cb16-26"><a href="#cb16-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-27"><a href="#cb16-27" aria-hidden="true" tabindex="-1"></a>    out <span class="ot">&lt;-</span> <span class="fu">ssi_fit</span>(X, y, <span class="at">sigma =</span> sigma, <span class="at">cfg =</span> cfg_r)</span>
+<span id="cb16-28"><a href="#cb16-28" aria-hidden="true" tabindex="-1"></a>    adj <span class="ot">&lt;-</span> <span class="fu">multiplicity_adjust</span>(out<span class="sc">$</span>pvals_final, <span class="at">method =</span> multiplicity, <span class="at">alpha =</span> alpha)</span>
+<span id="cb16-29"><a href="#cb16-29" aria-hidden="true" tabindex="-1"></a>    reject <span class="ot">&lt;-</span> adj<span class="sc">$</span>reject</span>
+<span id="cb16-30"><a href="#cb16-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-31"><a href="#cb16-31" aria-hidden="true" tabindex="-1"></a>    nulls <span class="ot">&lt;-</span> <span class="fu">which</span>(beta <span class="sc">==</span> <span class="dv">0</span>)</span>
+<span id="cb16-32"><a href="#cb16-32" aria-hidden="true" tabindex="-1"></a>    signals <span class="ot">&lt;-</span> <span class="fu">which</span>(beta <span class="sc">!=</span> <span class="dv">0</span>)</span>
+<span id="cb16-33"><a href="#cb16-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-34"><a href="#cb16-34" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="fu">any</span>(reject[nulls])) fwer <span class="ot">&lt;-</span> fwer <span class="sc">+</span> <span class="dv">1</span></span>
+<span id="cb16-35"><a href="#cb16-35" aria-hidden="true" tabindex="-1"></a>    power_sum <span class="ot">&lt;-</span> power_sum <span class="sc">+</span> <span class="fu">mean</span>(reject[signals])</span>
+<span id="cb16-36"><a href="#cb16-36" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb16-37"><a href="#cb16-37" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-38"><a href="#cb16-38" aria-hidden="true" tabindex="-1"></a>  <span class="fu">list</span>(<span class="at">FWER_hat =</span> fwer <span class="sc">/</span> reps, <span class="at">Power_hat =</span> power_sum <span class="sc">/</span> reps)</span>
+<span id="cb16-39"><a href="#cb16-39" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb16-40"><a href="#cb16-40" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-41"><a href="#cb16-41" aria-hidden="true" tabindex="-1"></a><span class="fu">estimate_power_and_fwer</span>(<span class="at">reps =</span> <span class="dv">30</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>$FWER_hat
+[1] 0.7
+
+$Power_hat
+[1] 1</code></pre>
+</div>
+</div>
+</section>
+</section>
+</section>
+<section id="discussions" class="level2">
+<h2 class="anchored" data-anchor-id="discussions">6. Discussions</h2>
+<section id="pssi-upgrades-the-classical-stability-selection" class="level3">
+<h3 class="anchored" data-anchor-id="pssi-upgrades-the-classical-stability-selection">6.1 PSSI upgrades the classical stability selection</h3>
+<p>Stability selection’s decision rule is a hard threshold on selection frequency <span class="math inline">\(\hat\Pi_k^\lambda\)</span>. PSSI replaces the 0/1 selection indicator with a continuous measure of evidence: a selective <span class="math inline">\(p\)</span>-value (or CI length), and then combines evidence across subsamples and the <span class="math inline">\(\lambda\)</span> path. Both are robust to tuning, but they measure “robustness” differently, with stability selection using repeated selection of features and PSSI using repeated evidence of features.</p>
+</section>
+<section id="dependence-considerations" class="level3">
+<h3 class="anchored" data-anchor-id="dependence-considerations">6.2 Dependence considerations</h3>
+<p>Subsamples overlap implies dependence of $p_{b,k}^{(\Lambda)}$ across <span class="math inline">\(b\)</span>; <span class="math inline">\(\lambda\)</span>-grid search induces dependence across <span class="math inline">\(\lambda\)</span>. Bonferroni-min aggregation is finite-sample valid without any independence.<br>
+Fisher/Tippett/ACAT can be more powerful but require additional conditions for exact calibration.</p>
+</section>
+</section>
+<section id="references" class="level2">
+<h2 class="anchored" data-anchor-id="references">References</h2>
+<div id="refs" class="references csl-bib-body hanging-indent" data-entry-spacing="0" role="list">
+<div id="ref-benjamini1995controlling" class="csl-entry" role="listitem">
+Benjamini, Yoav, and Yosef Hochberg. 1995. <span>“Controlling the False Discovery Rate: A Practical and Powerful Approach to Multiple Testing.”</span> <em>Journal of the Royal Statistical Society: Series B (Methodological)</em> 57 (1): 289–300.
+</div>
+<div id="ref-benjamini2001control" class="csl-entry" role="listitem">
+Benjamini, Yoav, and Daniel Yekutieli. 2001. <span>“The Control of the False Discovery Rate in Multiple Testing Under Dependency.”</span> <em>The Annals of Statistics</em> 29 (4): 1165–88.
+</div>
+<div id="ref-fisher1932statistical" class="csl-entry" role="listitem">
+Fisher, Ronald A. 1932. <em>Statistical Methods for Research Workers</em>. Edinburgh: Oliver; Boyd.
+</div>
+<div id="ref-holm1979simple" class="csl-entry" role="listitem">
+Holm, Sture. 1979. <span>“A Simple Sequentially Rejective Multiple Test Procedure.”</span> <em>Scandinavian Journal of Statistics</em> 6 (2): 65–70.
+</div>
+<div id="ref-lee2016exact" class="csl-entry" role="listitem">
+Lee, Jason D., Dennis L. Sun, Yuekai Sun, and Jonathan E. Taylor. 2016. <span>“Exact Post-Selection Inference, with Application to the Lasso.”</span> <em>The Annals of Statistics</em> 44 (3): 907–27. <a href="https://doi.org/10.1214/15-AOS1371">https://doi.org/10.1214/15-AOS1371</a>.
+</div>
+<div id="ref-liu2020cauchy" class="csl-entry" role="listitem">
+Liu, Yaowu, and Jun Xie. 2020. <span>“Cauchy Combination Test: A Powerful Test with Analytic p-Value Calculation Under Arbitrary Dependency Structures.”</span> <em>Journal of the American Statistical Association</em> 115 (529): 393–402. <a href="https://doi.org/10.1080/01621459.2018.1554485">https://doi.org/10.1080/01621459.2018.1554485</a>.
+</div>
+<div id="ref-meinshausen2010stability" class="csl-entry" role="listitem">
+Meinshausen, Nicolai, and Peter Bühlmann. 2010. <span>“Stability Selection.”</span> <em>Journal of the Royal Statistical Society: Series B (Statistical Methodology)</em> 72 (4): 417–73.
+</div>
+<div id="ref-shah2013variable" class="csl-entry" role="listitem">
+Shah, Rajen D., and Richard J. Samworth. 2013. <span>“Variable Selection with Error Control: Another Look at Stability Selection.”</span> <em>Journal of the Royal Statistical Society: Series B (Statistical Methodology)</em> 75 (1): 55–80.
+</div>
+<div id="ref-tippett1931methods" class="csl-entry" role="listitem">
+Tippett, Leonard H. C. 1931. <em>The Methods of Statistics</em>. London: Williams; Norgate.
+</div>
+</div>
+</section>
+<section id="appendix" class="level2">
+<h2 class="anchored" data-anchor-id="appendix">Appendix</h2>
+<section id="a.1-theoretical-details-for-the-polyhedral-lemma" class="level3">
+<h3 class="anchored" data-anchor-id="a.1-theoretical-details-for-the-polyhedral-lemma">A.1 Theoretical details for the polyhedral lemma</h3>
+<p>Decompose <span class="math inline">\(y\)</span> into orthogonal components: <span class="math display">\[
+y = P_\eta y + (I-P_\eta) y = \eta \frac{\eta^T y}{\eta^T\eta} + z.
+\]</span> Under <span class="math inline">\(y\sim N(\mu,\sigma^2 I)\)</span>, the pair <span class="math inline">\((T,z)\)</span> is jointly Gaussian, and because <span class="math inline">\(T\)</span> is a linear functional and <span class="math inline">\(z\)</span> is a projection onto the orthogonal complement, the random variables <span class="math inline">\(T-\eta^T\mu\)</span> and <span class="math inline">\(z-(I-P_\eta)\mu\)</span> are independent. (This follows from zero covariance in a jointly Gaussian vector.)</p>
+<ol type="1">
+<li>(Selection event becomes interval constraint) Conditioning on <span class="math inline">\(z\)</span>, the polyhedral event <span class="math inline">\(Ay\le b\)</span> becomes the set of <span class="math inline">\(T\)</span> such that <span class="math inline">\(\alpha(z)+aT\le b\)</span>. This is exactly the intersection of half-lines in <span class="math inline">\(T\)</span>, hence an interval <span class="math inline">\([V^-(z),V^+(z)]\)</span>.</li>
+<li>(Truncated normal) Conditional on <span class="math inline">\(z\)</span>, <span class="math inline">\(T\)</span> is Gaussian with mean <span class="math inline">\(\eta^T\mu\)</span> and variance <span class="math inline">\(\sigma^2\|\eta\|^2\)</span>. Conditioning further on <span class="math inline">\(T\in[V^-(z),V^+(z)]\)</span> yields a truncated normal law.</li>
+<li>(Pivot) Under <span class="math inline">\(H_0\)</span>, the conditional CDF of a continuous distribution evaluated at the observation is uniform.</li>
+</ol>
+<p>Consider the lasso (with fixed <span class="math inline">\(\lambda\)</span>):</p>
+<p><span class="math display">\[
+\hat\beta(\lambda) = \arg\min_{\beta\in\mathbb{R}^p}
+\frac12\|y-X\beta\|_2^2 + \lambda\|\beta\|_1.
+\]</span></p>
+<p>Let <span class="math inline">\(E\)</span> be the active set and <span class="math inline">\(s_E\in\{-1,+1\}^{|E|}\)</span> the active signs:</p>
+<p><span class="math display">\[
+E = \{j: \hat\beta_j(\lambda)\ne 0\},\qquad s_E = \text{sign}(\hat\beta_E(\lambda)).
+\]</span></p>
+<p>Assume <span class="math inline">\(X_E\)</span> has full column rank. Define the projection matrix</p>
+<p><span class="math display">\[
+P_E = X_E (X_E^T X_E)^{-1} X_E^T.
+\]</span></p>
+<p>Then the event <span class="math inline">\(\{E,s_E \text{ selected by the lasso at }\lambda\}\)</span> can be written as <span class="math inline">\(Ay\le b\)</span> with:</p>
+<p><span class="math display">\[
+A =
+\begin{pmatrix}
+X_{-E}^T(I-P_E)\\
+-\,X_{-E}^T(I-P_E)\\
+-\,\text{diag}(s_E)(X_E^T X_E)^{-1}X_E^T
+\end{pmatrix},
+\qquad
+b =
+\begin{pmatrix}
+\lambda \mathbf{1} - \lambda X_{-E}^T X_E (X_E^T X_E)^{-1} s_E\\
+\lambda \mathbf{1} + \lambda X_{-E}^T X_E (X_E^T X_E)^{-1} s_E\\
+-\,\lambda\,\text{diag}(s_E)(X_E^T X_E)^{-1} s_E
+\end{pmatrix}.
+\]</span></p>
+<p>This representation is derived from the KKT conditions; see <span class="citation" data-cites="lee2016exact">(<a href="#ref-lee2016exact" role="doc-biblioref">Lee et al. 2016</a>)</span> for details. For completeness, we verify the lasso polyhedral constraints from the KKT conditions. The lasso objective is</p>
+<p><span class="math display">\[
+\hat\beta(\lambda) = \arg\min_\beta \frac12\|y-X\beta\|_2^2 + \lambda\|\beta\|_1.
+\]</span></p>
+<p>The KKT conditions state that there exists a subgradient vector <span class="math inline">\(z\in\mathbb{R}^p\)</span> with</p>
+<p><span class="math display">\[
+X^T(y - X\hat\beta) = \lambda z,\qquad
+z_j =
+\begin{cases}
+\text{sign}(\hat\beta_j) &amp; \hat\beta_j\ne 0,\\
+\in [-1,1] &amp; \hat\beta_j = 0.
+\end{cases}
+\]</span></p>
+<p>Let <span class="math inline">\(E=\{j:\hat\beta_j\ne 0\}\)</span> and <span class="math inline">\(s_E=\text{sign}(\hat\beta_E)\)</span>.</p>
+<p><strong>Step 1 (active coordinates).</strong><br>
+On <span class="math inline">\(E\)</span> we have <span class="math inline">\(z_E=s_E\)</span>, hence</p>
+<p><span class="math display">\[
+X_E^T(y - X_E\hat\beta_E) = \lambda s_E
+\quad\Longrightarrow\quad
+\hat\beta_E = (X_E^T X_E)^{-1}(X_E^T y - \lambda s_E).
+\]</span></p>
+<p><strong>Step 2 (sign constraints).</strong><br>
+Requiring <span class="math inline">\(\text{sign}(\hat\beta_E)=s_E\)</span> is (up to a measure-zero boundary) equivalent to</p>
+<p><span class="math display">\[
+\text{diag}(s_E)\hat\beta_E \ge 0.
+\]</span></p>
+<p>Substitute the expression for <span class="math inline">\(\hat\beta_E\)</span>:</p>
+<p><span class="math display">\[
+\text{diag}(s_E)(X_E^T X_E)^{-1}X_E^T y
+\ \ge\
+\lambda\,\text{diag}(s_E)(X_E^T X_E)^{-1}s_E.
+\]</span></p>
+<p>Rearranging gives the block of constraints</p>
+<p><span class="math display">\[
+-\,\text{diag}(s_E)(X_E^T X_E)^{-1}X_E^T y
+\ \le\
+-\,\lambda\,\text{diag}(s_E)(X_E^T X_E)^{-1}s_E.
+\]</span></p>
+<p><strong>Step 3 (inactive coordinates).</strong><br>
+For <span class="math inline">\(j\notin E\)</span> we need <span class="math inline">\(|z_j|\le 1\)</span>, i.e.</p>
+<p><span class="math display">\[
+|X_j^T(y - X_E\hat\beta_E)| \le \lambda.
+\]</span></p>
+<p>Let <span class="math inline">\(P_E = X_E(X_E^T X_E)^{-1}X_E^T\)</span>. Using the expression for <span class="math inline">\(\hat\beta_E\)</span>,</p>
+<p><span class="math display">\[
+y - X_E\hat\beta_E
+= y - X_E(X_E^T X_E)^{-1}(X_E^T y - \lambda s_E)
+= (I-P_E)y + \lambda X_E (X_E^T X_E)^{-1}s_E.
+\]</span></p>
+<p>Therefore, for all inactive coordinates simultaneously,</p>
+<p><span class="math display">\[
+-\lambda\mathbf{1}
+\ \le\
+X_{-E}^T(I-P_E)y + \lambda X_{-E}^T X_E (X_E^T X_E)^{-1}s_E
+\ \le\ \lambda\mathbf{1}.
+\]</span></p>
+<p>Rearranging yields two blocks:</p>
+<p><span class="math display">\[
+X_{-E}^T(I-P_E)y
+\ \le\
+\lambda\mathbf{1} - \lambda X_{-E}^T X_E (X_E^T X_E)^{-1}s_E,
+\]</span></p>
+<p>and</p>
+<p><span class="math display">\[
+-\,X_{-E}^T(I-P_E)y
+\ \le\
+\lambda\mathbf{1} + \lambda X_{-E}^T X_E (X_E^T X_E)^{-1}s_E.
+\]</span></p>
+<p><strong>Step 4 (stacking).</strong><br>
+Stacking the inactive constraints (two blocks) together with the sign constraints produces exactly the <span class="math inline">\(A\)</span> and <span class="math inline">\(b\)</span> displayed above.</p>
+<p>A common “selected-model” target for <span class="math inline">\(j\in E\)</span> is:</p>
+<p><span class="math display">\[
+\theta_j(E) = e_j^T (X_E^T X_E)^{-1} X_E^T \mu,
+\]</span></p>
+<p>i.e.&nbsp;the population least-squares coefficient of <span class="math inline">\(\mu\)</span> onto columns <span class="math inline">\(X_E\)</span>. This equals <span class="math inline">\(\eta_j^T\mu\)</span> with the contrast</p>
+<p><span class="math display">\[
+\eta_j = X_E (X_E^T X_E)^{-1} e_j \in \mathbb{R}^n,
+\qquad
+\eta_j^T y = e_j^T (X_E^T X_E)^{-1} X_E^T y = \hat\beta_{j,\text{LS}}(E).
+\]</span></p>
+<p>Then a selective test of <span class="math inline">\(H_0:\theta_j(E)=0\)</span> follows from Theorem <a href="#thm-polyhedral" class="quarto-xref">Theorem&nbsp;1</a>. However, note that if the true structural coefficient <span class="math inline">\(\beta_j=0\)</span>, it is possible that <span class="math inline">\(\theta_j(E)\ne 0\)</span> when predictors are correlated and <span class="math inline">\(E\)</span> omits some active features.</p>
+</section>
+</section>
+
+</main>
+<!-- /main column -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>
